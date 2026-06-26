@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.py[cod]
+*.pyo
+*.pyd
+.venv/
+venv/
+env/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Outputs / uploaded data
+outputs/
+*.bin
+*.BIN
+*.rda
+*.RDA
+*.RData
+*.rdata
+
+# R
+.Rhistory
+.RData
+.Rproj.user/
+
+# Logs
+*.log.env
