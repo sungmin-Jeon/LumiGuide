@@ -14,7 +14,6 @@ from utils.state_manager import (
     has_current_sample,
     has_position_result,
     is_new_uploaded_file,
-    reset_after_new_upload,
     set_current_sample,
     set_position_result,
 )
@@ -130,8 +129,6 @@ def render_upload_tab(output_dir: Path) -> None:
     # 새 파일 업로드 감지
     # ------------------------------------------------------------
     if is_new_uploaded_file(uploaded_file.name):
-        reset_after_new_upload()
-
         sample = save_uploaded_file(
             uploaded_file=uploaded_file,
             samples_dir=output_dir,
