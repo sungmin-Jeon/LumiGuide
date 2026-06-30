@@ -31,3 +31,5 @@ outputs/
 
 # Logs
 *.log.env
+
+.env

@@ -13,6 +13,12 @@ import streamlit as st
 UPLOADED_SAMPLE_KEY = "uploaded_sample"
 UPLOADED_FILE_NAME_KEY = "uploaded_file_name"
 POSITION_RESULT_KEY = "position_result"
+SELECTED_SIGNAL_POSITION_KEY = "selected_signal_position"
+RLUM_RECORDS_KEY = "rlum_records"
+SELECTED_RECORD_INFO_KEY = "selected_record_info"
+RLUM_RECORD_PLOT_RESULT_KEY = "rlum_record_plot_result"
+SIGNAL_PARAMS_KEY = "signal_params"
+
 
 
 # ============================================================
@@ -39,8 +45,29 @@ SESSION_SCHEMA: dict[str, dict[str, dict]] = {
             POSITION_RESULT_KEY: None,
         },
     },
+    "signal": {
+        "input": {
+            SELECTED_SIGNAL_POSITION_KEY: None,
+        },
+        "output": {
+            RLUM_RECORDS_KEY: None,
+        },
+    },
+    "record": {
+        "input": {
+            SELECTED_RECORD_INFO_KEY: None,
+        },
+        "output": {
+            RLUM_RECORD_PLOT_RESULT_KEY: None,
+        },
+    },
+    "sar_setup": {
+        "input": {
+            SIGNAL_PARAMS_KEY: None,
+        },
+        "output": {},
+    },
 }
-
 # 파이프라인 순서 (스키마 정의 순서에서 파생 — 따로 손으로 관리하지 않는다)
 STAGE_ORDER: list[str] = list(SESSION_SCHEMA.keys())
 
@@ -201,9 +228,123 @@ def get_position_result() -> dict | None:
 def has_position_result() -> bool:
     return has_value(POSITION_RESULT_KEY)
 
+# ============================================================
+# 8. Signal Analysis 단계 wrapper
+# ============================================================
+
+def set_selected_signal_position(position: int) -> None:
+    set_value(SELECTED_SIGNAL_POSITION_KEY, position)
+
+
+def get_selected_signal_position() -> int | None:
+    return get_value(SELECTED_SIGNAL_POSITION_KEY)
+
+
+def has_selected_signal_position() -> bool:
+    return has_value(SELECTED_SIGNAL_POSITION_KEY)
+
+
+def set_rlum_records(records: dict) -> None:
+    set_value(RLUM_RECORDS_KEY, records)
+
+
+def get_rlum_records() -> dict | None:
+    return get_value(RLUM_RECORDS_KEY)
+
+
+def has_rlum_records() -> bool:
+    return has_value(RLUM_RECORDS_KEY)
+
+
+def set_selected_record_info(record_info: dict) -> None:
+    set_value(SELECTED_RECORD_INFO_KEY, record_info)
+
+
+def get_selected_record_info() -> dict | None:
+    return get_value(SELECTED_RECORD_INFO_KEY)
+
+
+def has_selected_record_info() -> bool:
+    return has_value(SELECTED_RECORD_INFO_KEY)
+
+
+def set_rlum_record_plot_result(result: dict) -> None:
+    set_value(RLUM_RECORD_PLOT_RESULT_KEY, result)
+
+
+def get_rlum_record_plot_result() -> dict | None:
+    return get_value(RLUM_RECORD_PLOT_RESULT_KEY)
+
+
+def has_rlum_record_plot_result() -> bool:
+    return has_value(RLUM_RECORD_PLOT_RESULT_KEY)
+
+
+def set_signal_params(params: dict) -> None:
+    set_value(SIGNAL_PARAMS_KEY, params)
+
+
+def get_signal_params() -> dict | None:
+    return get_value(SIGNAL_PARAMS_KEY)
+
+
+def has_signal_params() -> bool:
+    return has_value(SIGNAL_PARAMS_KEY)
+
+
+def reset_signal_state() -> None:
+    """
+    Signal/Record/SAR setup 상태를 초기화한다.
+
+    새 파일 업로드처럼 signal 분석 전체를 다시 시작해야 할 때 사용한다.
+    """
+    reset_stage("signal")
+    reset_stage("record")
+    reset_stage("sar_setup")
+
+
+def reset_signal_position_outputs() -> None:
+    """
+    POSITION이 바뀌었을 때 POSITION에 종속된 상태만 초기화한다.
+
+    초기화:
+        rlum_records
+        selected_record_info
+        rlum_record_plot_result
+
+    유지:
+        selected_signal_position
+        signal_params
+
+    signal_params는 여러 POSITION/record plot을 보고 정하는
+    전역 SAR 설정값이므로 POSITION 변경만으로 지우지 않는다.
+    """
+    _reset_keys(_stage_output("signal"))
+    reset_stage("record")
+
+
+def reset_selected_record_outputs() -> None:
+    """
+    선택 record가 바뀌었을 때 record에 종속된 plot만 초기화한다.
+
+    유지:
+        rlum_records
+        selected_record_info
+        signal_params
+    """
+    _reset_keys(_stage_output("record"))
+
+
+def reset_signal_record_state() -> None:
+    """
+    기존 signal_tab.py 호출부 호환용 wrapper.
+
+    새 코드에서는 reset_signal_position_outputs()를 직접 쓰는 편이 더 명확하다.
+    """
+    reset_signal_position_outputs()
 
 # ============================================================
-# 8. 전체 리셋
+# 9. 전체 리셋
 # ============================================================
 
 def reset_upload_state() -> None:
