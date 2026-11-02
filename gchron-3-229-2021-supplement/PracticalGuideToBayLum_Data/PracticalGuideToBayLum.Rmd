@@ -1,0 +1,520 @@
+---
+title: |
+  Towards an improvement of OSL age uncertainties: modelling OSL ages with systematic errors, stratigraphic constraints and radiocarbon ages using the R package ‘BayLum’ - Supplement -
+author: G. Guérin, C. Lahaye, M. Heydari, C. Christophe, M. Autzen, J.-P. Buylaert,
+  P. Guibert, M. Jain, S. Kreutzer, A.S. Murray, K.J. Thomsen, P. Urbanova,
+  A. Philippe
+output:
+  html_document:
+    toc: yes
+    df_print: paged
+---
+
+# Scope
+
+Getting started with a new **R** package is sometimes a somewhat tedious business.  
+This supplement was created to walk you step-by-step through four examples using measurement 
+data provided along with the article in a ZIP-file. 
+However, it does not give a general introduction and it does not further detail the function arguments, 
+numerical, and graphical output. 
+For more information, the reader is referred to the `'BayLum'` package manual, 
+the main text and the references
+given therein. 
+
+The document itself was created using the **R** package `'rmarkdown'` (Allaire et al., 2018). 
+This PDF-file serves as long-term a preservable report, which can be read independently of any software installed. 
+In addition, along with the long-term preservable example data itself we also provide the `rmarkdown` used to create this PDF.
+
+# Prerequisite
+
+If you have never worked with **R** (https://www.r-project.org) before, it may become 
+frustrating trying to run the examples given below. 
+Instead, we recommend starting with a somewhat more general introduction to **R** first. 
+Such introduction and tutorials can be found in abundance on the internet. 
+In other words, knowledge of **R** is an essential prerequisite to understand and work with 
+this supplement. 
+
+We further assume that you have already installed **R** and the package `BayLum` in version `r packageVersion('BayLum')` 
+along with the (external) software [*JAGS*](http://mcmc-jags.sourceforge.net). To test whether `BayLum' is available, you can run the following **R** call: 
+
+```{r, message=FALSE}
+test <- require(BayLum)
+print(test)
+```
+
+If the terminal output of this call is different from ```TRUE```, you are not ready to run the examples. 
+Please read the package [manual](https://CRAN.R-project.org/package=BayLum) for information on how to install the package.  
+
+The example data are published along with the article within a separate ZIP-file. Please download the ZIP-file and extract the file on your computer. The ZIP-file contains a folder named `PracticalGuideToBayLum-Data`. All **R** code snippets given below assume that your working directory is set to that folder. To ensure that your working directory is properly set, you have two options: 
+
+1. The folder `PracticalGuideToBayLum-Data` contains a file called `Supplement_Guerin_et_al.Rproj`. If [*RStudio*](https://rstudio.com) is your programming framework of choice, you can just double-click on this file to start a new **R** session with the working directory set properly. 
+
+2. If you do not use [*RStudio*](https://rstudio.com), you can set your working manually via
+\vspace{1em}
+
+```{r, eval = FALSE}
+setwd("YOUR PATH/PracticalGuideToBayLum_Data")
+```
+
+# Preparation 
+
+To start, the package `'BayLum'` must be attached to our **R** session. 
+The preceding call avoids unwanted surprises by starting with a clean workspace.
+
+## Set variables 
+```{r library, message=FALSE}
+rm(list=ls())
+library(BayLum)
+```
+
+Our example data are located in a sub-folder called `'data'` folder
+```{r Path}
+Path <- c("data/")
+```
+
+Further sub-folders contain raw data for a two samples (here: `'FER1'` and `'FER3'`).
+```{r Subfolder}
+Names <- c("FER1","FER3")
+```
+
+The object ```Nb_sample``` will be used later and contains the number of samples
+```{r Number of Samples}
+Nb_sample <- length(Names)
+```
+
+The next call triggers the import of the example data and generates the so-called data file object ($L/T$ ratios and associated uncertainties, irradiation times, etc.) from the raw data. *Please note that the example datasets have been considerably shortened and do not include the full dataset of the samples FER1 and FER3. However, the iteration times
+were chosen to return valid results, requiring a specific computation time. To reduce the computation times, you can reduce the number of iterations with the argument ```Iter```.*
+
+## Import example data
+```{r Generate DATA File, cache=TRUE}
+DATA <- Generate_DataFile(Path, Names, Nb_sample, verbose = FALSE)
+```
+
+Alternatively the two example data can be imported separately and concatenated using the function 
+```Concat_DataFile```.
+
+```{r Alernative way to generate data File, cache=TRUE}
+DATA_FER1 <-
+  Generate_DataFile(Path, c("FER1"), Nb_sample = 1, verbose = FALSE)
+DATA_FER3 <-
+  Generate_DataFile(Path, c("FER3"), Nb_sample = 1, verbose = FALSE)
+DATA <- combine_DataFiles(L1 = DATA_FER1, L2 = DATA_FER3)
+```
+
+## Inspect example data
+
+To show the data structure of the object `DATA`, the following call can be used: 
+
+```{r Print Data Structure}
+str(DATA)
+```
+
+More informative is the plot of $L_{x}/T_{x}$ values along the dose axis, which is obtained via 
+the function `LT_RegenDose`.
+
+```{r Plot DRC, cache=TRUE, fig.with = 6, fig.height=6, fig.align="center"}
+LT_RegenDose(
+  DATA,
+  Path,
+  FolderNames = Names,
+  Nb_sample = 1,
+  BinPerSample = 1,
+  sepDP = c(",")
+  )
+```
+
+# Examples
+
+## Example 1: Simple age calculation
+
+To run the first example, we first define the priors for the age of each sample (in this case between 10 ka and 100 ka). 
+With the chosen setting, the age of each sample will be bounded to the interval ```[10 ; 100]``` (in ka).
+```{r PriorAge}
+PriorAge <- rep(c(10, 100), Nb_sample)
+```
+
+The age calculation process itself is started by calling the function ```AgeS_Computation()```. Please note that 
+the argument ```quiet = TRUE``` was chosen to avoid unwanted terminal output for this document; however, usually it 
+should be set to ```FALSE```.
+```{r Simple Age Calculation, cache=TRUE,  fig.with = 6, fig.height=6, fig.align="center"}
+A <-
+  AgeS_Computation(
+  DATA,
+  SampleNames = Names,
+  Nb_sample = Nb_sample,
+  PriorAge = PriorAge,
+  BinPerSample = rep(1, Nb_sample),
+  SavePdf = FALSE,
+  OutputFileName = c(),
+  OutputFilePath = Path,
+  SaveEstimates = FALSE,
+  OutputTableName = c(),
+  OutputTablePath = Path,
+  THETA = c(),
+  sepTHETA = c(";"),
+  StratiConstraints = c(),
+  sepSC = c(","),
+  LIN_fit = FALSE,
+  Origin_fit = TRUE,
+  distribution = c("lognormal_A"),
+  Iter = 5000,
+  t = 5,
+  n.chains = 3, 
+  quiet = TRUE,
+  roundingOfValue = 2
+  )
+```
+
+To graphically investigate the correlation of the results, the function `plot_Scatterplots()` makes a bivariate scatter plot of a sample of observations from the joint posterior distribution of the two ages.  
+```{r Scatter Plot, fig.align="center", fig.width=4, fig.height=4}
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  SelectedSamples = c(1, 1)
+  )
+```
+
+An alternative use of this function, using the argument `plot_type` gives kernel density estimates and marginal posterior densities.
+
+```{r Scatter Plot KDE, fig.align="center", fig.width=4, fig.height=4}
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2),
+  plot_type = "smoothScatter"
+)
+```
+
+## Example 2: Age calculation in stratigraphic constraints
+
+The 2\textsuperscript{nd} example introduces the possibility to set stratigraphic constraints between 
+the samples. 
+
+This can be done automatically by calling the function `SC_Ordered()`
+```{r Automatic Stratigraphic Constraints}
+SC <- SC_Ordered(Nb_sample=2)
+```
+
+or stratigraphic constraints can be set manually by creating a matrix, in the following named ```SC```
+
+```{r Manual Stratigraphic Constraints}
+SC <- matrix(data = 0, ncol = 2, nrow = 3)
+```
+
+Now we have to fill the matrix with information. 
+
+```{r}
+SC[1,] <- c(1,1)
+SC[2,] <- c(0,1) 
+SC[3,] <- c(0,0)
+```
+
+* The first line corresponds to the lower age boundary defined in the ```PriorAge``` object above.
+"1" means that it applies to samples 1 (here FER1, first column) and 2 (FER3, second column).
+
+* The second line answers, for each sample, the following question: does the age of sample 1 (FER1) act as a lower age boundary? "0" means no (first column: the age of sample 1 - here FER1 - does not act as a lower age boundary for itself), "1" means yes (second column: the age of sample 1 - here FER1 - provides a lower age boundary for sample 2 - here FER3). 
+
+* The last line is similar to the previous line, here the two "0" values indicate that the age of sample 2 - FER3 - is not a lower age boundary for any sample.
+
+To run the calculation, again the function `AgeS_Computation()` can be called. Please note the
+argument `StratiConstraints`, which now takes the object `SC` as input. 
+
+```{r Age Calculation in Stratigraphic constraints, cache=TRUE, fig.with = 6, fig.height=6, fig.align="center"}
+A1 <-
+  AgeS_Computation(
+  DATA,
+  SampleNames = Names,
+  Nb_sample = Nb_sample,
+  PriorAge = PriorAge,
+  BinPerSample = rep(1, Nb_sample),
+  SavePdf = FALSE,
+  OutputFileName = c(),
+  OutputFilePath = Path,
+  SaveEstimates = FALSE,
+  OutputTableName = c(),
+  OutputTablePath = Path,
+  THETA = c(),
+  sepTHETA = c(";"),
+  StratiConstraints = SC,
+  sepSC = c(","),
+  LIN_fit = FALSE,
+  Origin_fit = TRUE,
+  distribution = c("lognormal_A"),
+  Iter = 5000,
+  t = 5,
+  n.chains = 3,
+  quiet = TRUE,
+  roundingOfValue = 2
+  )
+```
+
+To show the bivariate plots, we run again the function `plot_Scatterplots`. 
+Please note that both samples are selected by providing `c(1, 2)` for the argument `SelectedSamples`. If more samples are included in the calculation, other selections may be used; by default, all samples are shown.
+
+```{r Truncated Scatter Plot, fig.align="center"}
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2)
+    )
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2),
+  plot_type = "smoothScatter"
+  )
+```
+
+## Example 3: Age calculation: no stratigraphic constraints, simplistic covariance matrix
+
+The 3\textsuperscript{rd} example uses no stratigraphic constraints but uses a simplistic covariance matrix.
+We provide the covariance matrix within a separate file.
+
+```{r Load Simplistic Correlation Matrix, eval = TRUE}
+PathCM <- c("data/")
+Theta <- paste0(PathCM, "CovarianceMatrix_22_SimplisticExample.csv")
+errorMatrix <- read.csv(Theta, sep = ";")
+Theta <- as.matrix(errorMatrix)
+Theta
+```
+
+The age calculation is run in the same way as above; please note here the input for the argument ```THETA```.
+
+```{r Age Calculation: no stratigraphic constraints, simplistic covariance matrix, cache=TRUE, eval = TRUE, fig.with = 6, fig.height=6, fig.align="center"}
+A2 <-
+  AgeS_Computation(
+  DATA,
+  SampleNames = Names,
+  Nb_sample = Nb_sample,
+  PriorAge = PriorAge,
+  BinPerSample = rep(1, Nb_sample),
+  SavePdf = FALSE,
+  OutputFileName = c(),
+  OutputFilePath = Path,
+  SaveEstimates = FALSE,
+  OutputTableName = c(),
+  OutputTablePath = Path,
+  THETA = Theta,
+  sepTHETA = c(";"),
+  StratiConstraints = c(),
+  sepSC = c(","),
+  LIN_fit = FALSE,
+  Origin_fit = TRUE,
+  distribution = c("lognormal_A"),
+  Iter = 5000,
+  t = 5,
+  n.chains = 3, 
+  quiet = TRUE,
+  roundingOfValue = 2
+  )
+```
+
+And the bivariate plots for this example (no stratigraphic constraints, simplistic covariance matrix)
+```{r Scatter Plot (no stratigraphic constraints, simplistic covariance matrix), fig.align="center"}
+plot_Scatterplots(
+  object = A2$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2)
+    )
+plot_Scatterplots(
+  object = A2$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2),
+  plot_type = "smoothScatter"
+  )
+```
+
+To illustrate the effect of the covariance matrix on quantities such as the probability that FER 3 is older than FER 1, and on the duration of a phase that would contain FER 1 and FER 3, we use the R package `'ArchaeoPhases'` (Philippe and Vibet, 2020)
+
+```{r library#2, message=FALSE}
+library(ArchaeoPhases)
+```
+
+To use `'ArchaeoPhases'`, one must first extract one mcmc of the ages: 
+```{r extraction of the chains}
+mcmc = as.data.frame(A$Sampling[[1]])
+mcmc1 = as.data.frame(A2$Sampling[[1]])
+```
+
+Then we may evaluate the credibility of the assumption that the age of FER 3 is greater than the age of FER 1, first when the ages are calculated independently (cf. example 1 above):
+```{r test of assumption without covariance}
+MarginalProba(mcmc[,1],mcmc[,2])
+```
+
+and then when calculating the ages with the simplistic dose covariance matrix:
+```{r test of assumption with covariance}
+MarginalProba(mcmc1[,1],mcmc1[,2])
+```
+
+One may also estimate statistics for the beginning, end and duration of a phase that would contain samples FER 1 and FER 3, when the ages are calculated independently
+```{r duration of phase with independent samples}
+Phase = CreateMinMaxGroup(mcmc, c(1:2), name = "PhaseIndependent")
+PhaseStatistics(Phase$PhaseIndependent.Min, Phase$PhaseIndependent.Max, level = 0.95, roundingOfValue = 2)
+```
+
+or with the covariance matrix
+```{r duration of phase with covariance}
+Phase1 = CreateMinMaxGroup(mcmc1, c(1:2), name = "PhaseWithCov")
+PhaseStatistics(Phase1$PhaseWithCov.Min, Phase1$PhaseWithCov.Max, level = 0.95, roundingOfValue = 2)
+```
+
+
+
+## Example 4: Age calculation: stratigraphic constraints and realistic covariance matrix
+
+To run the example above with a more realistic example, we use the following code. 
+
+```{r Load Realistic Correlation Matrix, eval = TRUE}
+PathCM <- c("data/")
+Theta <- paste0(PathCM,"CovarianceMatrix_22_RealisticExample.csv")
+errorMatrix <- read.csv(Theta,sep=";")
+Theta <- as.matrix(errorMatrix)
+```
+
+```{r Age Calculation: stratigraphic constraints and realistic covariance matrix, eval = TRUE, cache=TRUE, fig.with = 6, fig.height=6, fig.align="center"}
+A <-
+  AgeS_Computation(
+  DATA,
+  SampleNames = Names,
+  Nb_sample = Nb_sample,
+  PriorAge = PriorAge,
+  BinPerSample = rep(1, Nb_sample),
+  SavePdf = FALSE,
+  OutputFileName = c(),
+  OutputFilePath = Path,
+  SaveEstimates = FALSE,
+  OutputTableName = c(),
+  OutputTablePath = Path,
+  THETA = Theta,
+  sepTHETA = c(";"),
+  StratiConstraints = SC,
+  sepSC = c(","),
+  LIN_fit = FALSE,
+  Origin_fit = TRUE,
+  distribution = c("lognormal_A"),
+  Iter = 5000,
+  t = 5,
+  n.chains = 3, 
+  quiet = TRUE,
+  roundingOfValue = 2
+  )
+```
+
+Scatter Plots (stratigraphic constraints, realistic covariance matrix)
+```{r Scatter Plot (no stratigraphic constraints, realistic covariance matrix), eval = TRUE, fig.align="center"}
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2)
+    )
+plot_Scatterplots(
+  object = A$Sampling,
+  sample_names = Names,
+  sample_selection = c(1, 2),
+  plot_type = "smoothScatter"
+  )
+```
+Following this calculation, it becomes possible to evaluate the age of an event that would have occurred between the deposition of sample FER 3 and that of sample FER 1 (in our example, the age of sample FER 2 that was poorly-bleached and thus could not be modeled satisfactorily with `'BayLum'`), assuming a uniform prior density:
+
+```{r estimate the age of an interediate event, eval = TRUE,cache=TRUE}
+mcmc = as.data.frame(A$Sampling[[1]]) #extract the first chain
+Age_FER2<-runif(1000,mcmc[,1],mcmc[,2]) #sample the age of sample FER 2 uniformly between the ages of samples FER 1 and 3
+plot(density(Age_FER2)) #plot the corresponding probability density
+CredibleInterval(Age_FER2, level=0.95)
+```
+
+## Example 5: Age calculation including a radiocarbon age
+
+The last example includes stratigraphic constraints, a realistic covariance matrix 
+and a C-14 age (uncalibrated).
+
+```{r Include a radiocarbon age (uncalibrated), eval = TRUE,cache=TRUE}
+C14age <- c(43400) # Uncalibrated age (in years)
+C14ageEr <-  c(400) # Associated uncertainty (in years)
+```
+
+With the following code we define the nature of each sample (OSL or C-14).
+
+* The first line creates the needed matrix
+* The second line corresponds to the OSL samples: 1 means yes, 0 means no. Note: the order of the samples corresponds to the stratigraphic order (and so to the ordering of OSL and C-14 samples as defined in the sample lists above)
+* The last line has a similar meaning as the code line before, but for the C-14 samples.
+
+```{r Define the nature of each sample (OSL or C-14), eval = TRUE, cache=TRUE}
+SampleNature <- matrix(data = 0, ncol = 3, nrow = 2)
+SampleNature[1,] <- c(1,0,1) 
+SampleNature[2,] <- c(0,1,0)
+```
+
+Now we have to reset the sample names, to account for the new sample.
+```{r Redefine the sample names}
+SampleNames <- c("FER1", "C14", "FER3")
+```
+
+The stratigraphic constraints (between OSL and C-14 samples) are set similarly as before. The following five code lines 
+read as follows:
+
+* The first line creates the needed matrix for the stratigraphic constraints between all modeled samples
+* Line two answers the question 'Does the lower age boundary (defined in the priors) apply?' >> Yes to all
+* Line three asks 'Does the age of sample FER1 act as a lower age boundary?' >> Not for itself, but yes for the two other samples
+* Line four means 'Does the age of the C-14 sample act as a lower age boundary?' >> Yes only for sample FER3
+* The final line is interpreted as 'Does the age of sample FER 3 act as a lower age boundary?' >> No, for all.
+```{r Stratigraphic constraints (OSL and C-14)}
+SC <- matrix(data = 0, ncol = 3, nrow = 4)
+SC[1, ] <- c(1, 1, 1)
+SC[2, ] <- c(0, 1, 1)
+SC[3, ] <- c(0, 0, 1)
+SC[4, ] <- c(0, 0, 0) 
+```
+
+The priors must be redefined to include the C-14 sample
+
+```{r PriorAge including C-14 sample}
+PriorAge <- rep(c(10, 100), 3)
+```
+
+The final age calculation call differs by calling the function `Age_OSLC14()`. Please also note
+the arguments set for ```THETA``` (covariance matrix) and ```StratiConstraints``` (the stratigraphic constraints).
+```{r Age calculation: stratconstraints with real cov and radiocarbon age, eval = TRUE, fig.with = 4, fig.height=4.5, fig.align="center", cache=TRUE}
+A <-
+  Age_OSLC14(
+  DATA = DATA,
+  Data_C14Cal = C14age,
+  Data_SigmaC14Cal = C14ageEr,
+  Nb_sample = 3,
+  SampleNames = SampleNames,
+  SampleNature = SampleNature,
+  PriorAge = PriorAge,
+  SavePdf = FALSE,
+  OutputFileName = c(),
+  OutputFilePath = Path,
+  SaveEstimates = FALSE,
+  OutputTableName = c(),
+  OutputTablePath = Path,
+  StratiConstraints = SC,
+  sepSC = c(","),
+  BinPerSample = rep(1, sum(SampleNature[1,])),
+  THETA = Theta,
+  sepTHETA = c(","),
+  LIN_fit = FALSE,
+  Origin_fit = TRUE,
+  distribution = c("lognormal_A"),
+  Model_C14 = c("full"),
+  CalibrationCurve = c("IntCal20"),
+  Iter = 5000,
+  t = 5,
+  n.chains = 3,
+  roundingOfValue = 2
+  )
+```
+
+
+# References {-}
+
+JJ Allaire, Yihui Xie, Jonathan McPherson, Javier Luraschi, Kevin Ushey, Aron Atkins, Hadley Wickham, 
+Joe Cheng and Winston Chang (2018). rmarkdown: Dynamic Documents for R. R package version 1.9. https://CRAN.R-project.org/package=rmarkdown
+
+Philippe A., Vibet M. 2020. Analysis of Archaeological Phases Using the R Package ArchaeoPhases. Journal of
+Statistical Software, Code Snippets, *93*(1), 1-25. doi: 10.18637/jss.v093.c01 (URL:
+https://doi.org/10.18637/jss.v093.c01).
+
+
